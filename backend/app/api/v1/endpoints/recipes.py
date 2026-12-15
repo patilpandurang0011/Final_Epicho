@@ -25,6 +25,7 @@ from app.services.recipe_service import (
     delete_recipe,
     get_recipe,
     list_recipes,
+    remix_recipe,
     toggle_recipe_like,
     update_recipe,
 )
@@ -44,7 +45,7 @@ def list_recipes_endpoint(
     return _to_out(db, recipes, current_user)
 
 
-@router.post("/", response_model=RecipeOut, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=RecipeOut, status_code=status.HTTP_200_OK)
 def create_recipe_endpoint(
     data: RecipeCreate,
     db: Session = Depends(get_db),
@@ -114,6 +115,18 @@ def add_review(
     return review
 
 
+@router.post("/{recipe_id}/remix", response_model=RecipeOut, status_code=status.HTTP_200_OK)
+def remix_recipe_endpoint(
+    recipe_id: UUID,
+    data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    twist_notes = data.get("twist_notes", "")
+    recipe = remix_recipe(db, current_user, recipe_id, twist_notes)
+    return _to_out(db, [recipe], current_user)[0]
+
+
 @router.post("/collections", response_model=RecipeCollectionOut, status_code=status.HTTP_201_CREATED)
 def create_collection_endpoint(
     data: RecipeCollectionCreate,
@@ -156,6 +169,7 @@ def _to_out(db, recipes: List[Recipe], current_user: Optional[User]):
         ]
         out.append(RecipeOut(
             id=str(r.id),
+            recipe_id=str(r.id),
             author_id=str(r.author_id),
             title=r.title,
             description=r.description,
@@ -179,5 +193,6 @@ def _to_out(db, recipes: List[Recipe], current_user: Optional[User]):
             is_liked=r.id in liked_ids,
             is_saved=r.id in saved_ids,
             is_owner=current_user is not None and r.author_id == current_user.id,
+            parent_recipe_id=str(r.parent_recipe_id) if r.parent_recipe_id else None,
         ))
     return out

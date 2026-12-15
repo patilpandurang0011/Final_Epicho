@@ -1,16 +1,15 @@
 """Subscription and payment endpoints."""
 
 from typing import List, Optional
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, Request
+from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, get_optional_user
 from app.core.database import get_db
+from app.core.dependencies import get_current_user, get_optional_user
 from app.models.user import User
 from app.schemas.subscription import (
     EntitlementCheck,
-    PaymentOut,
     SubscriptionCheckoutRequest,
     SubscriptionCheckoutResponse,
     SubscriptionOut,
@@ -21,9 +20,9 @@ from app.services.subscription_service import (
     check_entitlement,
     checkout,
     current_subscription,
+    handle_payment_webhook,
     list_plans,
 )
-from sqlalchemy.orm import Session
 
 router = APIRouter()
 
@@ -85,6 +84,12 @@ def entitlement_endpoint(
 
 
 @router.post("/payments/webhook")
-def payment_webhook():
-    # Mock webhook endpoint; signature verification skipped in mock mode.
-    return {"message": "Webhook received (mock)"}
+async def payment_webhook(
+    request: Request,
+    db: Session = Depends(get_db),
+    x_razorpay_signature: Optional[str] = Header(default=None, alias="X-Razorpay-Signature"),
+    x_webhook_signature: Optional[str] = Header(default=None, alias="X-Webhook-Signature"),
+):
+    raw_body = await request.body()
+    signature = x_razorpay_signature or x_webhook_signature
+    return handle_payment_webhook(db, raw_body, signature)

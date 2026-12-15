@@ -48,7 +48,7 @@ async def get_current_user(
             detail="Invalid token payload",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user = db.query(User).filter(User.user_id == user_id, User.is_deleted == False).first()  # noqa: E712
+    user = db.query(User).filter(User.id == user_id, User.is_deleted == False).first()  # noqa: E712
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

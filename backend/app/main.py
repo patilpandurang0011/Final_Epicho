@@ -58,6 +58,28 @@ def _seed_defaults(db):
             ).first()
             if not exists:
                 db.execute(role_permissions.insert().values(role_id=super_admin.id, permission_id=perm.id))
+    
+    # Create admin user if not exists
+    from app.core.security import hash_password
+    admin_email = "admin@epicho.com"
+    if not db.query(User).filter(User.email == admin_email).first():
+        admin_user = User(
+            email=admin_email,
+            password_hash=hash_password("AdminSecret123!"),
+            full_name="EpiCho Admin",
+            username="admin",
+            account_tier="admin",
+            account_type="admin",
+            is_active=True,
+            is_verified=True,
+            is_superuser=True,
+        )
+        db.add(admin_user)
+        db.flush()
+        # Assign super_admin role
+        if super_admin:
+            db.execute(user_roles.insert().values(user_id=admin_user.id, role_id=super_admin.id))
+    
     db.commit()
 
 

@@ -22,13 +22,24 @@ from sqlalchemy.orm import Session
 router = APIRouter()
 
 
+@router.post("/generate", response_model=AIRecipeGenerateResponse)
+async def generate_recipe_alias(
+    payload: AIRecipeGenerateRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+):
+    # Create a temporary user ID for unauthenticated requests
+    user_id = current_user.id if current_user else None
+    return await generate_recipe_service(db, user_id, payload)
+
+
 @router.post("/recipes/generate", response_model=AIRecipeGenerateResponse)
-def generate_recipe(
+async def generate_recipe(
     payload: AIRecipeGenerateRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return generate_recipe_service(db, current_user.id, payload)
+    return await generate_recipe_service(db, current_user.id, payload)
 
 
 @router.post("/recipes/customize")
@@ -41,12 +52,13 @@ def customize_recipe(
 
 
 @router.post("/translate")
-def translate(
+async def translate(
     payload: AITranslateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
-    return translate_recipe_service(db, current_user.id, payload.target_language, payload.recipe)
+    user_id = current_user.id if current_user else None
+    return await translate_recipe_service(db, user_id, payload.target_language, payload.recipe)
 
 
 @router.get("/history", response_model=List[AIHistoryItem])

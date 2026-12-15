@@ -18,86 +18,110 @@ def _month_start():
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-def generate_recipe_service(db: Session, user_id, payload: AIRecipeGenerateRequest):
+async def generate_recipe_service(db: Session, user_id, payload: AIRecipeGenerateRequest):
     provider = get_ai_provider()
     try:
-        result = provider.generate_recipe(payload.model_dump())
+        result = await provider.generate_recipe(payload.model_dump())
     except NotImplementedError:
         raise HTTPException(status_code=501, detail="Live AI provider not configured")
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AI provider error: {exc}")
 
-    # Quota check (mock): count this month
-    from app.models.ai import AIUsageRecord
-    from sqlalchemy import func
-    month = _month_start()
-    usage = db.query(AIUsageRecord).filter(
-        AIUsageRecord.user_id == user_id, AIUsageRecord.date >= month
-    ).first()
-    if not usage:
-        usage = AIUsageRecord(user_id=user_id, date=month)
-        db.add(usage)
+    # Allergen sanitization - use payload allergies for unauthenticated users, user allergies for authenticated
+    if user_id is not None:
+        from app.models.ai import UserAllergy
+        allergies = [a.allergen for a in db.query(UserAllergy).filter(UserAllergy.user_id == user_id).all()]
+    else:
+        allergies = payload.allergies or []
+    
+    if allergies:
+        result = sanitize_allergens(result, allergies)
+
+    # Quota check and persistence (skip for unauthenticated users)
+    if user_id is not None:
+        from app.models.ai import AIUsageRecord
+        from sqlalchemy import func
+        month = _month_start()
+        usage = db.query(AIUsageRecord).filter(
+            AIUsageRecord.user_id == user_id, AIUsageRecord.date >= month
+        ).first()
+        if not usage:
+            usage = AIUsageRecord(user_id=user_id, date=month)
+            db.add(usage)
+            db.flush()
+        usage.request_count += 1
+        db.commit()
+
+        # Persist request + generated recipe
+        req = AIRequest(
+            user_id=user_id,
+            provider=settings.ai_provider,
+            model=settings.ai_default_model,
+            input_data=payload.model_dump_json(),
+            output_data=str(result),
+            status="completed",
+        )
+        db.add(req)
         db.flush()
-    usage.request_count += 1
-    db.commit()
+        gen = AIGeneratedRecipe(
+            request_id=req.id,
+            user_id=user_id,
+            title=result["title"],
+            description=result.get("description"),
+            ingredients=str(result.get("ingredients")),
+            instructions="\n".join(result.get("instructions", [])),
+            prep_time_mins=result.get("preparation_time_mins", 0),
+            cook_time_mins=result.get("cooking_time_mins", 0),
+            servings=result.get("servings", 1),
+            equipment=result.get("equipment"),
+            substitutions=result.get("substitutions"),
+            nutrition_estimate=result.get("nutrition_estimates"),
+            allergen_warnings=", ".join(result.get("allergen_warnings", [])),
+            difficulty=result.get("difficulty"),
+        )
+        db.add(gen)
+        db.commit()
+        db.refresh(gen)
 
-    # Allergen sanitization
-    allergies = [a.allergen for a in db.query(UserAllergy).filter(UserAllergy.user_id == user_id).all()]
-    result = sanitize_allergens(result, allergies)
-
-    # Persist request + generated recipe
-    req = AIRequest(
-        user_id=user_id,
-        provider=settings.ai_provider,
-        model=settings.ai_default_model,
-        input_data=payload.model_dump_json(),
-        output_data=str(result),
-        status="completed",
-    )
-    db.add(req)
-    db.flush()
-    gen = AIGeneratedRecipe(
-        request_id=req.id,
-        user_id=user_id,
-        title=result["title"],
-        description=result.get("description"),
-        ingredients=str(result.get("ingredients")),
-        instructions="\n".join(result.get("instructions", [])),
-        prep_time_mins=result.get("preparation_time_mins", 0),
-        cook_time_mins=result.get("cooking_time_mins", 0),
-        servings=result.get("servings", 1),
-        equipment=result.get("equipment"),
-        substitutions=result.get("substitutions"),
-        nutrition_estimate=result.get("nutrition_estimates"),
-        allergen_warnings=", ".join(result.get("allergen_warnings", [])),
-        difficulty=result.get("difficulty"),
-    )
-    db.add(gen)
-    db.commit()
-    db.refresh(gen)
-
-    return {
-        "is_ai_generated": True,
-        "title": result["title"],
-        "description": result.get("description"),
-        "ingredients": result.get("ingredients"),
-        "instructions": result.get("instructions"),
-        "preparation_time_mins": result.get("preparation_time_mins"),
-        "cooking_time_mins": result.get("cooking_time_mins"),
-        "servings": result.get("servings"),
-        "equipment": result.get("equipment"),
-        "substitutions": result.get("substitutions"),
-        "nutrition_estimates": result.get("nutrition_estimates"),
-        "allergen_warnings": result.get("allergen_warnings"),
-        "difficulty": result.get("difficulty"),
-        "request_id": str(req.id),
-    }
+        return {
+            "is_ai_generated": True,
+            "title": result["title"],
+            "description": result.get("description"),
+            "ingredients": result.get("ingredients"),
+            "instructions": result.get("instructions"),
+            "preparation_time_mins": result.get("preparation_time_mins"),
+            "cooking_time_mins": result.get("cooking_time_mins"),
+            "servings": result.get("servings"),
+            "equipment": result.get("equipment"),
+            "substitutions": result.get("substitutions"),
+            "nutrition_estimates": result.get("nutrition_estimates"),
+            "allergen_warnings": result.get("allergen_warnings"),
+            "difficulty": result.get("difficulty"),
+            "request_id": str(req.id),
+        }
+    else:
+        # For unauthenticated users, just return the result without persisting
+        return {
+            "is_ai_generated": True,
+            "title": result["title"],
+            "description": result.get("description"),
+            "ingredients": result.get("ingredients"),
+            "instructions": result.get("instructions"),
+            "preparation_time_mins": result.get("preparation_time_mins"),
+            "cooking_time_mins": result.get("cooking_time_mins"),
+            "servings": result.get("servings"),
+            "equipment": result.get("equipment"),
+            "substitutions": result.get("substitutions"),
+            "nutrition_estimates": result.get("nutrition_estimates"),
+            "allergen_warnings": result.get("allergen_warnings"),
+            "difficulty": result.get("difficulty"),
+        }
 
 
-def translate_recipe_service(db: Session, user_id, target_language: str, recipe: dict):
+async def translate_recipe_service(db: Session, user_id, target_language: str, recipe: dict):
     provider = get_ai_provider()
     try:
-        result = provider.translate(recipe, target_language)
+        result = await provider.translate(recipe, target_language)
     except NotImplementedError:
         raise HTTPException(status_code=501, detail="Live AI provider not configured")
     return result

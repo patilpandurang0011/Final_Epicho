@@ -126,3 +126,61 @@ def create_collection(db: Session, user: User, data: RecipeCollectionCreate) -> 
     db.commit()
     db.refresh(collection)
     return collection
+
+
+def remix_recipe(db: Session, user: User, parent_recipe_id: UUID, twist_notes: str) -> Recipe:
+    parent = db.query(Recipe).filter(Recipe.id == parent_recipe_id, Recipe.is_deleted == False).first()  # noqa: E712
+    if not parent:
+        raise HTTPException(status_code=404, detail="Parent recipe not found")
+    
+    # Create new recipe based on parent
+    recipe = Recipe(
+        author_id=user.id,
+        title=f"{parent.title} (Remix)",
+        description=parent.description,
+        cuisine_type=parent.cuisine_type,
+        diet_type=parent.diet_type,
+        difficulty=parent.difficulty,
+        prep_time_mins=parent.prep_time_mins,
+        cook_time_mins=parent.cook_time_mins,
+        servings=parent.servings,
+        equipment=parent.equipment,
+        is_published=False,
+        parent_recipe_id=parent_recipe_id,
+    )
+    db.add(recipe)
+    db.flush()
+    
+    # Copy ingredients
+    for ing in parent.ingredients:
+        db.add(RecipeIngredient(
+            recipe_id=recipe.id,
+            ingredient_name=ing.ingredient_name,
+            quantity=ing.quantity,
+            unit=ing.unit,
+            notes=ing.notes,
+            sort_order=ing.sort_order,
+        ))
+    
+    # Copy steps
+    for step in parent.steps:
+        db.add(RecipeStep(
+            recipe_id=recipe.id,
+            step_number=step.step_number,
+            instruction=step.instruction,
+            duration_mins=step.duration_mins,
+        ))
+    
+    # Create remix record
+    from app.models.recipe import RecipeRemix
+    remix = RecipeRemix(
+        parent_recipe_id=parent_recipe_id,
+        remixed_by=user.id,
+        twist_notes=twist_notes,
+        new_recipe_id=recipe.id,
+    )
+    db.add(remix)
+    
+    db.commit()
+    db.refresh(recipe)
+    return recipe

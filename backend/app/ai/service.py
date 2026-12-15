@@ -65,7 +65,12 @@ class MockAIProvider(AIProvider):
         excluded = [e.lower() for e in (payload.get("excluded_ingredients") or [])]
 
         dish = self._dish_name(ingredients, cuisine)
-        filtered_ings = [i for i in ingredients if i.lower() not in allergies and i.lower() not in excluded]
+        # Filter out ingredients that match any declared allergy (substring match)
+        filtered_ings = [
+            i for i in ingredients 
+            if not any(a in i.lower() or i.lower() in a for a in allergies) 
+            and not any(e in i.lower() or i.lower() in e for e in excluded)
+        ]
         ing_out = [
             {"name": i, "quantity": round(random.uniform(0.5, 2.0), 1), "unit": "cup"}
             for i in filtered_ings

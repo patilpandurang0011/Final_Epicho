@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.dependencies import get_current_user, get_optional_user
 from app.core.database import get_db
+from app.models.business import NutritionistProfile
 from app.models.user import User
 from app.schemas.consultation import (
     AppointmentCreate,
@@ -17,17 +18,29 @@ from app.schemas.consultation import (
     ConsultationRequestOut,
     ConsentRecordCreate,
     ConsentRecordOut,
+    NutritionistOut,
 )
 from app.services.consultation_service import (
     book_appointment,
     create_slot,
     grant_consent,
+    list_nutritionists,
     list_slots,
     request_consultation,
 )
 from sqlalchemy.orm import Session
 
 router = APIRouter()
+
+
+@router.get("/nutritionists", response_model=List[NutritionistOut])
+def list_nutritionists_endpoint(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: Optional[User] = Depends(get_optional_user),
+):
+    return list_nutritionists(db, skip=skip, limit=limit)
 
 
 @router.post("/slots", response_model=AvailabilitySlotOut, status_code=201)

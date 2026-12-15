@@ -78,6 +78,7 @@ class RecipeUpdate(BaseModel):
 
 class RecipeOut(BaseModel):
     id: str
+    recipe_id: str
     author_id: str
     title: str
     description: Optional[str]
@@ -101,6 +102,7 @@ class RecipeOut(BaseModel):
     is_liked: bool = False
     is_saved: bool = False
     is_owner: bool = False
+    parent_recipe_id: Optional[str] = None
 
     class Config:
         from_attributes = True

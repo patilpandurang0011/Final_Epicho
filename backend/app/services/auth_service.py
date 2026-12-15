@@ -12,6 +12,7 @@ from app.core.security import (
     create_refresh_token,
     decode_token,
     hash_password,
+    hash_token,
     verify_password,
 )
 from app.models.user import User, Session as UserSession, EmailVerificationToken, user_roles
@@ -33,7 +34,7 @@ def create_user_tokens(db: Session, user: User) -> Token:
     refresh_token = create_refresh_token({"sub": str(user.id)})
     session = UserSession(
         user_id=user.id,
-        refresh_token_hash=hash_password(refresh_token),
+        refresh_token_hash=hash_token(refresh_token),
         expires_at=datetime.now(timezone.utc) + timedelta(days=7),
     )
     db.add(session)

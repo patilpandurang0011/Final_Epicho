@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.models.business import NutritionistProfile
 from app.models.consultation import (
     Appointment,
     AvailabilitySlot,
@@ -19,6 +20,12 @@ from app.schemas.consultation import (
     ConsultationRequestCreate,
     ConsentRecordCreate,
 )
+
+
+def list_nutritionists(db: Session, skip: int = 0, limit: int = 20):
+    return db.query(NutritionistProfile).join(NutritionistProfile.business).filter(
+        NutritionistProfile.business.has(is_verified=True)
+    ).offset(skip).limit(limit).all()
 
 
 def create_slot(db: Session, professional: User, data: AvailabilitySlotCreate) -> AvailabilitySlot:

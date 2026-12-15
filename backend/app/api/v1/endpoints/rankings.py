@@ -21,6 +21,56 @@ from sqlalchemy.orm import Session
 router = APIRouter()
 
 
+@router.get("/hidden-gems", response_model=List[HiddenGemOut])
+def hidden_gems_endpoint(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: Optional[User] = Depends(get_optional_user),
+):
+    gems = list_hidden_gems(db, skip=skip, limit=limit)
+    return [
+        HiddenGemOut(
+            id=str(g.id),
+            entity_type=g.entity_type,
+            entity_id=str(g.entity_id),
+            selected_at=g.selected_at.isoformat(),
+            reason=g.reason,
+            is_active=g.is_active,
+        )
+        for g in gems
+    ]
+
+
+@router.get("/hidden-gems/archive", response_model=List[HiddenGemOut])
+def hidden_gems_archive_endpoint(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: Optional[User] = Depends(get_optional_user),
+):
+    from app.models.ranking import HiddenGem
+    gems = db.query(HiddenGem).filter(HiddenGem.is_active == False).order_by(HiddenGem.selected_at.desc()).offset(skip).limit(limit).all()  # noqa: E712
+    return [
+        HiddenGemOut(
+            id=str(g.id),
+            entity_type=g.entity_type,
+            entity_id=str(g.entity_id),
+            selected_at=g.selected_at.isoformat(),
+            reason=g.reason,
+            is_active=g.is_active,
+        )
+        for g in gems
+    ]
+
+
+@router.get("/methodology")
+def methodology_endpoint():
+    return {
+        "methodology": "Bayesian scoring with Wilson confidence intervals. Rankings consider: verified votes, engagement quality, recency, fraud/bot detection via rate limiting and behavioral analysis. Sponsored entries are clearly labelled and never influence organic rankings."
+    }
+
+
 @router.get("/", response_model=List[RankingOut])
 def list_rankings_endpoint(
     skip: int = Query(0, ge=0),
@@ -81,24 +131,3 @@ def vote_endpoint(
 ):
     voted = vote_ranking(db, current_user, data)
     return {"voted": voted}
-
-
-@router.get("/hidden-gems", response_model=List[HiddenGemOut])
-def hidden_gems_endpoint(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db),
-    _: Optional[User] = Depends(get_optional_user),
-):
-    gems = list_hidden_gems(db, skip=skip, limit=limit)
-    return [
-        HiddenGemOut(
-            id=str(g.id),
-            entity_type=g.entity_type,
-            entity_id=str(g.entity_id),
-            selected_at=g.selected_at.isoformat(),
-            reason=g.reason,
-            is_active=g.is_active,
-        )
-        for g in gems
-    ]

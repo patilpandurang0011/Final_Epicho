@@ -16,6 +16,7 @@ from app.models.social import (
     Save,
     Share,
 )
+from app.models.recipe import Recipe
 from app.models.user import User
 from app.schemas.social import (
     CommentCreate,
@@ -105,6 +106,32 @@ def toggle_like(db: Session, user: User, data: LikeCreate) -> bool:
         if post: post.likes_count += 1
         db.commit()
         return True
+    elif data.recipe_id:
+        existing = db.query(Like).filter(Like.user_id == user.id, Like.recipe_id == data.recipe_id).first()
+        if existing:
+            db.delete(existing)
+            recipe = db.query(Recipe).filter(Recipe.id == data.recipe_id).first()
+            if recipe: recipe.likes_count = max(0, recipe.likes_count - 1)
+            db.commit()
+            return False
+        db.add(Like(user_id=user.id, recipe_id=data.recipe_id))
+        recipe = db.query(Recipe).filter(Recipe.id == data.recipe_id).first()
+        if recipe: recipe.likes_count += 1
+        db.commit()
+        return True
+    elif data.reel_id:
+        existing = db.query(Like).filter(Like.user_id == user.id, Like.reel_id == data.reel_id).first()
+        if existing:
+            db.delete(existing)
+            reel = db.query(Reel).filter(Reel.id == data.reel_id).first()
+            if reel: reel.likes_count = max(0, reel.likes_count - 1)
+            db.commit()
+            return False
+        db.add(Like(user_id=user.id, reel_id=data.reel_id))
+        reel = db.query(Reel).filter(Reel.id == data.reel_id).first()
+        if reel: reel.likes_count += 1
+        db.commit()
+        return True
     return False
 
 
@@ -120,6 +147,32 @@ def toggle_save(db: Session, user: User, data: SaveCreate) -> bool:
         db.add(Save(user_id=user.id, post_id=data.post_id))
         post = db.query(Post).filter(Post.id == data.post_id).first()
         if post: post.saves_count += 1
+        db.commit()
+        return True
+    elif data.recipe_id:
+        existing = db.query(Save).filter(Save.user_id == user.id, Save.recipe_id == data.recipe_id).first()
+        if existing:
+            db.delete(existing)
+            recipe = db.query(Recipe).filter(Recipe.id == data.recipe_id).first()
+            if recipe: recipe.saves_count = max(0, recipe.saves_count - 1)
+            db.commit()
+            return False
+        db.add(Save(user_id=user.id, recipe_id=data.recipe_id))
+        recipe = db.query(Recipe).filter(Recipe.id == data.recipe_id).first()
+        if recipe: recipe.saves_count += 1
+        db.commit()
+        return True
+    elif data.reel_id:
+        existing = db.query(Save).filter(Save.user_id == user.id, Save.reel_id == data.reel_id).first()
+        if existing:
+            db.delete(existing)
+            reel = db.query(Reel).filter(Reel.id == data.reel_id).first()
+            if reel: reel.saves_count = max(0, reel.saves_count - 1)
+            db.commit()
+            return False
+        db.add(Save(user_id=user.id, reel_id=data.reel_id))
+        reel = db.query(Reel).filter(Reel.id == data.reel_id).first()
+        if reel: reel.saves_count += 1
         db.commit()
         return True
     return False

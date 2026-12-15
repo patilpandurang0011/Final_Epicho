@@ -89,3 +89,19 @@ class ConsentRecordOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class NutritionistOut(BaseModel):
+    id: str
+    business_id: str
+    qualification: Optional[str] = None
+    specializations: Optional[str] = None
+    license_number: Optional[str] = None
+    years_of_experience: Optional[int] = None
+    consultation_fee: Optional[float] = None
+    business_name: str
+    business_city: Optional[str] = None
+    business_logo_url: Optional[str] = None
+
+    class Config:
+        from_attributes = True

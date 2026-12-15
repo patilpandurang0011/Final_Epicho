@@ -15,6 +15,7 @@ class AIRecipeGenerateRequest(BaseModel):
     diet_preference: Optional[str] = None
     servings: int = Field(default=2, ge=1)
     preparation_time_mins: Optional[int] = None
+    cooking_time_mins: Optional[int] = None
     cooking_equipment: List[str] = Field(default_factory=list)
     allergies: List[str] = Field(default_factory=list)
     excluded_ingredients: List[str] = Field(default_factory=list)

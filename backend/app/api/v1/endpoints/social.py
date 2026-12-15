@@ -194,6 +194,46 @@ def save_post(
     return {"saved": saved}
 
 
+@router.post("/recipes/{recipe_id}/like", response_model=LikeOut)
+def like_recipe_endpoint(
+    recipe_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    liked = toggle_like(db, current_user, LikeCreate(recipe_id=recipe_id))
+    return {"liked": liked}
+
+
+@router.post("/recipes/{recipe_id}/save", response_model=SaveOut)
+def save_recipe_endpoint(
+    recipe_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    saved = toggle_save(db, current_user, SaveCreate(recipe_id=recipe_id))
+    return {"saved": saved}
+
+
+@router.post("/reels/{reel_id}/like", response_model=LikeOut)
+def like_reel_endpoint(
+    reel_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    liked = toggle_like(db, current_user, LikeCreate(reel_id=reel_id))
+    return {"liked": liked}
+
+
+@router.post("/reels/{reel_id}/save", response_model=SaveOut)
+def save_reel_endpoint(
+    reel_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    saved = toggle_save(db, current_user, SaveCreate(reel_id=reel_id))
+    return {"saved": saved}
+
+
 @router.post("/users/{followee_id}/follow", response_model=FollowOut)
 def follow_endpoint(
     followee_id: UUID,
